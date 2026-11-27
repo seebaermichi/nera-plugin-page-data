@@ -1,0 +1,11 @@
+# @nera-static/plugin-page-data — every key is optional.
+# Copy this file to your site's config/ folder and edit it there.
+# The data files live in the site-root data/ folder; set `folders.data` in
+# config/app.yaml to use another one.
+
+# The frontmatter key a page names its data files with: a single name
+# (`page_data: themes` loads data/themes.yaml) or a list of names.
+frontmatter_key: page_data
+
+# The meta property the loaded files land in: `meta.data.<name>`.
+meta_property_name: data

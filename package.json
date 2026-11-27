@@ -1,0 +1,57 @@
+{
+    "name": "@nera-static/plugin-page-data",
+    "version": "1.0.0",
+    "description": "A plugin for Nera static site generator to load YAML data files into a page's meta.data, with translated fields resolved to the page's language.",
+    "main": "index.js",
+    "scripts": {
+        "lint": "eslint .",
+        "test": "vitest",
+        "prepare": "husky"
+    },
+    "type": "module",
+    "exports": {
+        ".": "./index.js"
+    },
+    "files": [
+        "config",
+        "index.js",
+        "src",
+        "CHANGELOG.md"
+    ],
+    "keywords": [
+        "nera",
+        "nera-plugin",
+        "static-site-generator",
+        "data",
+        "yaml",
+        "i18n",
+        "frontmatter"
+    ],
+    "author": "Michael Becker",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/seebaermichi/nera-plugin-page-data.git"
+    },
+    "bugs": {
+        "url": "https://github.com/seebaermichi/nera-plugin-page-data/issues"
+    },
+    "homepage": "https://github.com/seebaermichi/nera-plugin-page-data#readme",
+    "publishConfig": {
+        "access": "public"
+    },
+    "engines": {
+        "node": "^20.19.0 || >=22.0.0"
+    },
+    "sideEffects": false,
+    "dependencies": {
+        "@nera-static/plugin-utils": "^1.6.1",
+        "yaml": "^2.9.1"
+    },
+    "devDependencies": {
+        "@nera-static/core": "^4.19.1",
+        "eslint": "^10.12.0",
+        "husky": "^9.1.7",
+        "vitest": "^5.0.3"
+    }
+}
