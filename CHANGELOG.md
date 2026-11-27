@@ -9,4 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
--   First release. A page names YAML data files with `page_data:` (a name or a list of names), and the plugin loads each from the site's `data/` folder (`folders.data` in `config/app.yaml` overrides it) into `meta.data.<name>`. Optional `config/page-data.yaml` sets the frontmatter key (`frontmatter_key`, default `page_data`) and the meta property (`meta_property_name`, default `data`).
+-   First release. A page names YAML data files with `page_data:` (a name or a list of names), and the plugin loads each from the site's `data/` folder (`folders.data` in `config/app.yaml` overrides it) into `meta.data.<name>`. `.yaml` is tried before `.yml`; a name may point into a subfolder (`lists/themes` → `meta.data['lists/themes']`), and names that are absolute, contain `..` or leave the data folder are refused.
+-   Language maps: a mapping whose keys are all languages of the site (`lang` plus the keys of `translations` in `config/app.yaml`) is resolved to the page's language at any depth, falling back to the site language with one warning per file, field and language.
+-   Each data file is read and parsed once per build. A missing file, invalid YAML (with its line) or a refused name prints a warning naming the page and the file, and the build goes on without that key.
+-   An existing `data:` mapping in the frontmatter is merged into; any other `data:` value is kept, with a warning, and nothing is loaded into it.
+-   Optional `config/page-data.yaml` sets the frontmatter key (`frontmatter_key`, default `page_data`) and the meta property (`meta_property_name`, default `data`).
