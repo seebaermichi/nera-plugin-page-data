@@ -180,8 +180,8 @@ To turn these warnings into errors before you publish, run `nera validate` (see 
 
 The plugin is delivered together with its tooling:
 
-- **`@nera-static/nera` x.y.z or later** <!-- RELEASE: replace x.y.z with the nera-cli release of issue 01a21d2c-b8f7-7074-8001-91965d074e76 -->, whose `nera dev` rebuilds the site when a file in the data folder changes.
-- **`@nera-static/validate` x.y.z or later** <!-- RELEASE: replace x.y.z with the nera-validate release of issue 01a21d2c-ba16-72ff-ba0b-615804e9d6bf --> (`nera validate`), which checks the `page_data` of every page and its data files.
+- **`@nera-static/nera` 1.30.0 or later**, whose `nera dev` rebuilds the site when a file in the data folder changes, and whose `nera validate` and `nera check` bring the rules below.
+- **`@nera-static/validate` 1.9.0 or later** (`nera validate`), which checks the `page_data` of every page and its data files: `page-data-type` (`page_data` is not a name or a list of names), `page-data-missing` (a data file is not found, or its name is not allowed) and `page-data-invalid` (a data file is not valid YAML) are errors; `page-data-language` (a language map lacks one of the site's languages) is a warning.
 - Developed and tested against `@nera-static/core` 4.19.1.
 - Node.js 20.19.0 or later (or 22.0.0 or later), like `@nera-static/core`.
 
