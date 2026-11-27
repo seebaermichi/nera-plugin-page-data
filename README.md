@@ -24,6 +24,8 @@ npm install @nera-static/plugin-page-data
 
 Nera detects the plugin on the next `nera build`. No configuration is needed.
 
+There is nothing to register: Nera loads every `@nera-static/plugin-*` dependency of your site. A page without `page_data:` in its frontmatter passes through unchanged, and a data file is read only when a page names it, so installing the plugin changes no existing page.
+
 ## Usage
 
 Put a data file into the `data/` folder at the root of your site:
