@@ -1,6 +1,6 @@
 {
     "name": "@nera-static/plugin-page-data",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "description": "A plugin for Nera static site generator to load YAML data files into a page's meta.data, with translated fields resolved to the page's language.",
     "main": "index.js",
     "type": "module",
@@ -55,10 +55,5 @@
         "@nera-static/test-utils": "^1.1.0",
         "husky": "^9.1.7",
         "vitest": "^5.0.3"
-    },
-    "nera-stan": {
-        "skip": {
-            "structure/readme-outline": "temporary while the stage-3 migration runs: Step 5 rewrites the README to the outline and removes this entry"
-        }
     }
 }

@@ -19,6 +19,12 @@ A plugin for the [Nera](https://github.com/seebaermichi/nera) static site genera
 ## 🚀 Installation
 
 ```bash
+nera add page-data
+```
+
+`nera add` installs the package and copies `config/page-data.yaml` into your site. By hand:
+
+```bash
 npm install @nera-static/plugin-page-data
 ```
 
@@ -26,7 +32,7 @@ Nera detects the plugin on the next `nera build`. No configuration is needed.
 
 There is nothing to register: Nera loads every `@nera-static/plugin-*` dependency of your site. A page without `page_data:` in its frontmatter passes through unchanged, and a data file is read only when a page names it, so installing the plugin changes no existing page.
 
-## Usage
+## 🧩 Usage
 
 Put a data file into the `data/` folder at the root of your site:
 
@@ -99,7 +105,26 @@ folders:
     data: content/data
 ```
 
-## 🌍 Translated fields: language maps
+## ⚙️ Configuration
+
+Every key is optional, and `config/page-data.yaml` itself is optional. The package ships the file with its defaults (`node_modules/@nera-static/plugin-page-data/config/page-data.yaml`); copy it into your site's `config/` folder to change them:
+
+```yaml
+# The frontmatter key a page names its data files with.
+frontmatter_key: page_data
+
+# The meta property the loaded files land in: meta.data.<name>.
+meta_property_name: data
+```
+
+| Key | Type | Default | Invalid value |
+| --- | --- | --- | --- |
+| `frontmatter_key` | string | `page_data` | not a non-empty string → warning, default used |
+| `meta_property_name` | string | `data` | not a non-empty string → warning, default used |
+
+An unknown key prints a warning and is ignored. The data folder is not a key of this file but `folders.data` in `config/app.yaml` (default `data`).
+
+## Translated fields: language maps
 
 A data file exists once for all languages. A field that differs per language is a **language map**: a mapping whose keys are languages of your site, like `audience` above. The plugin replaces every language map with the value for the page's language (`lang` in the frontmatter, else `lang` from `config/app.yaml`). Fields that are the same in every language, such as `name` and `package`, are written once.
 
@@ -124,42 +149,30 @@ With that site, the German page (`lang: de`) of the example renders `Ein schlich
 
 - When the site language is missing too, the field is left empty and the warning says so.
 - Language maps are resolved at any depth: inside lists, lists of objects and nested mappings.
-- **Known limit:** a real field whose name is a language code of your site (a field `de:` on a site with German) is read as a language map too.
-
-## Plugin order
-
-Plugins run in alphabetical order by default. When another plugin reads `meta.data` from pages, list this plugin under `start:` in `config/plugin-order.yaml`, so the data is there when that plugin runs:
-
-```yaml
-plugin-order:
-    - start:
-          - plugin-page-data
-```
-
-Templates need nothing of this: they render after every plugin has run.
 
 ## Existing `meta.data` in the frontmatter
 
-A page that already sets `data:` in its frontmatter keeps it: as long as it is a mapping, the loaded files are added to it, and a loaded file replaces a frontmatter key of the same name (with a warning). When `data:` is anything else, such as a string or a list, it is kept as it is, nothing is loaded, and the build prints a warning; rename that key, or set `meta_property_name` (below).
+A page that already sets `data:` in its frontmatter keeps it: as long as it is a mapping, the loaded files are added to it, and a loaded file replaces a frontmatter key of the same name (with a warning). When `data:` is anything else, such as a string, a list or a date, it is kept as it is, nothing is loaded, and the build prints a warning; rename that key, or set `meta_property_name` (see Configuration above).
 
-## ⚙️ Configuration
+## 📊 Generated Output
 
-Every key is optional, and `config/page-data.yaml` itself is optional. The package ships the file with its defaults (`node_modules/@nera-static/plugin-page-data/config/page-data.yaml`); copy it into your site's `config/` folder to change them:
+The plugin writes no files and adds nothing to `app`. Each page whose frontmatter names data files gets `meta.data`: a mapping with one key per name, exactly as written (trimmed), holding the file's content with every language map resolved to the page's language. For the German page (`lang: de`) of the example in Usage:
 
-```yaml
-# The frontmatter key a page names its data files with.
-frontmatter_key: page_data
-
-# The meta property the loaded files land in: meta.data.<name>.
-meta_property_name: data
+```js
+meta.page_data // 'themes', as written in the frontmatter
+meta.data = {
+    themes: [
+        { name: 'Plain', package: '@nera-static/theme-blog', audience: 'Ein schlichter Blog für alles.' },
+        { name: 'Stack', package: '@nera-static/theme-stack', audience: 'Ein Blog für Entwickler.' },
+    ],
+}
 ```
 
-| Key | Type | Default | Invalid value |
-| --- | --- | --- | --- |
-| `frontmatter_key` | string | `page_data` | not a non-empty string → warning, default used |
-| `meta_property_name` | string | `data` | not a non-empty string → warning, default used |
-
-An unknown key prints a warning and is ignored. The data folder is not a key of this file but `folders.data` in `config/app.yaml` (default `data`).
+- A file that cannot be loaded (missing, invalid YAML, a name that is not allowed) is left out of `meta.data`, with a warning.
+- An empty data file, or one holding only comments, is a valid, empty data set: `meta.data.<name>` is `null`, without a warning.
+- A `data:` mapping already set in the frontmatter keeps its other keys (see [Existing `meta.data` in the frontmatter](#existing-metadata-in-the-frontmatter)).
+- A page without `page_data` is returned unchanged.
+- `frontmatter_key` and `meta_property_name` in `config/page-data.yaml` rename `page_data` and `meta.data`.
 
 ## ⚠️ Warnings
 
@@ -174,28 +187,45 @@ Every warning starts with `⚠️ plugin-page-data:` and names the page and what
 | `page_data` is empty or not a name or list | `/index.html: page_data is empty — write e.g. "page_data: themes"` |
 | `meta.data` is set to a non-mapping | `/index.html: meta.data is already set to "x", so page_data is not loaded — …` |
 
-An empty data file (or one holding only comments) is a valid, empty data set: `meta.data.<name>` is `null`, without a warning.
-
 To turn these warnings into errors before you publish, run `nera validate` (see below).
 
-## Compatibility
+## Known limitations
+
+- A real field whose name is a language code of your site (a field `de:` on a site with German) is read as a language map too.
+
+## 🧩 Compatibility
 
 The plugin is delivered together with its tooling:
 
 - **`@nera-static/nera` 1.30.0 or later**, whose `nera dev` rebuilds the site when a file in the data folder changes, and whose `nera validate` and `nera check` bring the rules below.
 - **`@nera-static/validate` 1.9.0 or later** (`nera validate`), which checks the `page_data` of every page and its data files: `page-data-type` (`page_data` is not a name or a list of names), `page-data-missing` (a data file is not found, or its name is not allowed) and `page-data-invalid` (a data file is not valid YAML) are errors; `page-data-language` (a language map lacks one of the site's languages) is a warning.
 - Developed and tested against `@nera-static/core` 4.19.1.
-- Node.js 20.19.0 or later (or 22.0.0 or later), like `@nera-static/core`.
+- Node.js 22.12.0 or later, like `@nera-static/core`.
+
+Plugins run in alphabetical order by default. When another plugin reads `meta.data` from pages, list this plugin under `start:` in `config/plugin-order.yaml`, so the data is there when that plugin runs:
+
+```yaml
+plugin-order:
+    - start:
+          - plugin-page-data
+```
+
+Templates need nothing of this: they render after every plugin has run.
 
 ## 🧪 Development
 
 ```bash
+npm install
 npx vitest run
 npm run lint
 ```
 
-`npm test` runs Vitest in watch mode. The integration test builds a throwaway en/de/es site with the real `@nera-static/core` in a temp directory, from the data file, frontmatter and layout shown above.
+`npm run test:watch` runs Vitest in watch mode. `npm run lint` runs [`nera-stan`](https://www.npmjs.com/package/@nera-static/stan), the Nera style check. The integration test builds a throwaway en/de/es site with the real `@nera-static/core` in a temp directory, from the data file, frontmatter and layout shown above.
+
+## 🤝 Contributing
+
+See the [Nera contributing guide](https://github.com/seebaermichi/nera/blob/main/CONTRIBUTING.md) and the [style guide](https://nera.js.org/docs/style-guide/).
 
 ## 📦 License
 
-MIT
+MIT, see [LICENSE](LICENSE).
