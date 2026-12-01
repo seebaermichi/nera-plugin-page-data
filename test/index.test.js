@@ -180,6 +180,17 @@ describe('getMetaData', () => {
         ])
     })
 
+    it('keeps a date-valued meta.data with a warning, never turning it into an object', () => {
+        const date = new Date('2026-11-27')
+        const pages = [pageObject({ page_data: 'themes', data: date })]
+        const [result] = getMetaData({ app, pagesData: pages })
+        expect(result).toBe(pages[0])
+        expect(result.meta.data).toBe(date)
+        expect(warnings()).toEqual([
+            '/index.html: meta.data is already set to "2026-11-27T00:00:00.000Z", so page_data is not loaded — rename that frontmatter key or set meta_property_name in config/page-data.yaml',
+        ])
+    })
+
     it('does not mutate the input pagesData', () => {
         const pages = [pageObject({ page_data: ['themes'], data: { intro: 'Hi' } }), pageObject({})]
         const snapshot = structuredClone(pages)

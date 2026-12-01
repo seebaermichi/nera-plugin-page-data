@@ -1,62 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
-import { isLanguageMap, resolveLanguages, siteLanguages } from '../src/lang.js'
+import { siteLanguages } from '@nera-static/plugin-utils/lang'
+import { resolveLanguages } from '../src/lang.js'
 
 const trilingual = { lang: 'en', translations: { en: {}, de: {}, es: {} } }
 const languages = siteLanguages(trilingual)
 
 const resolve = (value, lang, extra = {}) =>
     resolveLanguages(value, { lang, fallback: 'en', languages, ...extra })
-
-describe('siteLanguages', () => {
-    it('collects app.lang and the translation keys', () => {
-        expect([...siteLanguages(trilingual)].sort()).toEqual(['de', 'en', 'es'])
-        expect([...siteLanguages({ lang: 'fr', translations: { de: {} } })].sort()).toEqual(['de', 'fr'])
-    })
-
-    it('is app.lang alone on a monolingual site', () => {
-        expect([...siteLanguages({ lang: 'en' })]).toEqual(['en'])
-        expect([...siteLanguages({ lang: 'en', translations: null })]).toEqual(['en'])
-    })
-
-    it('ignores a missing app, a blank lang and a non-object translations', () => {
-        expect(siteLanguages(undefined).size).toBe(0)
-        expect([...siteLanguages({ lang: ' ', translations: ['de'] })]).toEqual([])
-    })
-})
-
-describe('isLanguageMap', () => {
-    it('accepts a full map and a subset of the site languages', () => {
-        expect(isLanguageMap({ en: 'a', de: 'b', es: 'c' }, languages)).toBe(true)
-        expect(isLanguageMap({ en: 'a' }, languages)).toBe(true)
-    })
-
-    it('rejects an ordinary map and a map with one non-language key', () => {
-        expect(isLanguageMap({ name: 'a', url: 'b' }, languages)).toBe(false)
-        expect(isLanguageMap({ en: 'a', de: 'b', note: 'c' }, languages)).toBe(false)
-        expect(isLanguageMap({ en: 'a', fr: 'b' }, languages)).toBe(false)
-    })
-
-    it('rejects an empty object, arrays, null, primitives and non-plain objects', () => {
-        expect(isLanguageMap({}, languages)).toBe(false)
-        expect(isLanguageMap(['en', 'de'], languages)).toBe(false)
-        expect(isLanguageMap(null, languages)).toBe(false)
-        expect(isLanguageMap(undefined, languages)).toBe(false)
-        expect(isLanguageMap('en', languages)).toBe(false)
-        expect(isLanguageMap(new Date('2026-11-27'), languages)).toBe(false)
-        expect(isLanguageMap(new Map([['en', 'a']]), languages)).toBe(false)
-        class Entry {
-            constructor() {
-                this.en = 'a'
-            }
-        }
-        expect(isLanguageMap(new Entry(), languages)).toBe(false)
-    })
-
-    it('accepts a null-prototype object', () => {
-        const map = Object.assign(Object.create(null), { en: 'a' })
-        expect(isLanguageMap(map, languages)).toBe(true)
-    })
-})
 
 describe('resolveLanguages', () => {
     const themes = {
@@ -139,6 +89,28 @@ describe('resolveLanguages', () => {
         expect(result.d).toBe(date)
         expect(resolve('plain', 'de')).toBe('plain')
         expect(resolve(null, 'de')).toBe(null)
+    })
+
+    it('never reads a date, a Map or a class instance with language keys as a language map', () => {
+        class Entry {
+            constructor() {
+                this.en = 'a'
+            }
+        }
+        const date = new Date('2026-11-27')
+        const map = new Map([['en', 'a']])
+        const entry = new Entry()
+        const onMissing = vi.fn()
+        const result = resolve({ d: date, m: map, c: entry }, 'de', { onMissing })
+        expect(result.d).toBe(date)
+        expect(result.m).toBe(map)
+        expect(result.c).toBe(entry)
+        expect(onMissing).not.toHaveBeenCalled()
+    })
+
+    it('resolves a null-prototype language map', () => {
+        const map = Object.assign(Object.create(null), { en: 'a', de: 'b' })
+        expect(resolve({ title: map }, 'de')).toEqual({ title: 'b' })
     })
 
     it('keeps a __proto__ key as an own field, not as the prototype', () => {

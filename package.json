@@ -58,7 +58,6 @@
     },
     "nera-stan": {
         "skip": {
-            "nera/no-local-helper": "temporary while the stage-3 migration runs: Steps 3–4 replace the local copies with @nera-static/plugin-utils and remove this entry",
             "structure/readme-outline": "temporary while the stage-3 migration runs: Step 5 rewrites the README to the outline and removes this entry"
         }
     }

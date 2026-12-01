@@ -3,49 +3,10 @@
 // map is replaced by the value for the page's language, or the fallback
 // language's value when the page's is missing. Any other value is copied as
 // it is, so the cached data a loader holds is never changed and every page
-// gets its own objects.
-
-// A plain object as YAML produces it: not an array, not `null`, not a class
-// instance such as a `Date` (YAML 1.1 timestamps) or a `Map`.
-const isPlainObject = (value) => {
-    if (value === null || typeof value !== 'object') return false
-    const prototype = Object.getPrototypeOf(value)
-    return prototype === Object.prototype || prototype === null
-}
-
-const isLanguage = (value) => typeof value === 'string' && value.trim() !== ''
-
-/**
- * The languages of a site: `app.lang` plus the keys of `app.translations`.
- *
- * @param {{ lang?: unknown, translations?: unknown } | undefined} app
- * @returns {Set<string>}
- */
-export function siteLanguages(app) {
-    const languages = new Set()
-    if (isLanguage(app?.lang)) languages.add(app.lang.trim())
-    if (isPlainObject(app?.translations)) {
-        for (const key of Object.keys(app.translations)) {
-            if (isLanguage(key)) languages.add(key.trim())
-        }
-    }
-    return languages
-}
-
-/**
- * Whether a value is a language map (D2): a non-empty plain object whose keys
- * are all languages of the site. A subset counts, so a map lacking one
- * language is still resolved (and falls back).
- *
- * @param {unknown} value
- * @param {Set<string>} languages
- * @returns {boolean}
- */
-export function isLanguageMap(value, languages) {
-    if (!isPlainObject(value)) return false
-    const keys = Object.keys(value)
-    return keys.length > 0 && keys.every((key) => languages.has(key))
-}
+// gets its own objects. Only a plain object can be a language map, so a YAML
+// timestamp (a `Date`) stays a value even where it sits next to translations.
+import { isLanguageMap } from '@nera-static/plugin-utils/lang'
+import { isPlainObject } from '@nera-static/plugin-utils/values'
 
 // `null` and `undefined` count as missing: `de:` with no value in YAML is an
 // untranslated field, not an empty translation.
@@ -67,7 +28,7 @@ const join = (path, key) => (path === '' ? key : `${path}.${key}`)
  * @param {object} options
  * @param {string} options.lang the page language (`meta.lang || app.lang`)
  * @param {string} options.fallback the site language (`app.lang`)
- * @param {Set<string>} options.languages from `siteLanguages(app)`
+ * @param {Set<string>} options.languages from `siteLanguages(app)` of @nera-static/plugin-utils/lang
  * @param {(path: string, details: { lang: string, fallback: string, resolved: boolean }) => void} [options.onMissing]
  *        `resolved` is false when the fallback is missing too
  * @param {string} [options.path] the path of `value` itself, e.g. the data name

@@ -55,7 +55,7 @@ export function normalizeConfig(raw, { warn } = {}) {
 /**
  * The absolute data folder: `app.folders.data` (from config/app.yaml),
  * default `data`, resolved against `cwd`. A value that is not a non-empty
- * string warns and falls back to the default (D4). The key belongs to
+ * string warns and falls back to the default. The key belongs to
  * config/app.yaml, so its warning carries that file's prefix.
  *
  * @param {{ cwd?: string, app?: object, warn?: (message: string) => void }} [options]

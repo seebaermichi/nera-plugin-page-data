@@ -9,7 +9,8 @@ import { parse } from 'yaml'
 
 export const EXTENSIONS = ['.yaml', '.yml']
 
-const toPosix = (p) => p.split(path.sep).join('/')
+/** A path with forward slashes, as messages show it on every platform. */
+export const toPosix = (p) => p.split(path.sep).join('/')
 
 /**
  * The base path (without extension) a name points to inside the data folder,
