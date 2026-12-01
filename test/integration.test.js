@@ -1,8 +1,6 @@
-import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, it, expect, beforeAll } from 'vitest'
-import { build, tempDir, write } from './helpers.js'
+import { buildSite, makeSite, readPublic } from '@nera-static/test-utils'
 
 // End to end through core's real pipeline: a throwaway en/de/es site in a
 // temp dir loads this repo's index.js as a local plugin from its `plugins/`
@@ -11,9 +9,9 @@ import { build, tempDir, write } from './helpers.js'
 // the Pug layout reading `meta.data`. The data file, the frontmatter and the
 // layout are the README's examples.
 
-const pluginEntry = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../index.js')
+const ENTRY = path.resolve(import.meta.dirname, '../index.js')
 
-const page = (frontmatter, body = 'Text.') => `---\n${frontmatter}\n---\n${body}\n`
+const markdownPage = (frontmatter, body = 'Text.') => `---\n${frontmatter}\n---\n${body}\n`
 
 const PREFIX = '⚠️ plugin-page-data: '
 
@@ -54,28 +52,28 @@ translations:
 `
 
 /**
- * The README's site: en at the root, de and es under /de and /es, each page
- * naming `themes`. `files` adds or overrides site files by relative path;
- * `null` leaves a file out.
+ * The README's site on `makeSite`: this repo's index.js as the local plugin
+ * `plugins/page-data/`, en at the root, de and es under /de and /es, each
+ * page naming `themes`. `files` adds or overrides site files by relative
+ * path; `null` leaves a file out.
+ *
+ * @param {Record<string, string | null>} [files] relative path -> content
+ * @returns {string} the site root
  */
-function makeSite(root, files = {}) {
-    const site = {
-        'package.json': JSON.stringify({ name: 'demo', private: true, type: 'module' }),
-        'config/app.yaml': APP,
-        'views/layout.pug': LAYOUT,
-        'plugins/page-data/index.js': `export * from '${pathToFileURL(pluginEntry).href}'\n`,
-        'data/themes.yaml': THEMES,
-        'pages/index.md': page('title: Themes\nlayout: layout.pug\npage_data: themes'),
-        'pages/de/index.md': page('title: Themes\nlayout: layout.pug\nlang: de\npage_data: themes'),
-        'pages/es/index.md': page('title: Temas\nlayout: layout.pug\nlang: es\npage_data: themes'),
-        ...files,
-    }
-    for (const [rel, content] of Object.entries(site)) {
-        if (content !== null) write(path.join(root, rel), content)
-    }
+function readmeSite(files = {}) {
+    return makeSite({
+        plugins: { 'page-data': ENTRY },
+        files: {
+            'config/app.yaml': APP,
+            'views/layout.pug': LAYOUT,
+            'data/themes.yaml': THEMES,
+            'pages/index.md': markdownPage('title: Themes\nlayout: layout.pug\npage_data: themes'),
+            'pages/de/index.md': markdownPage('title: Themes\nlayout: layout.pug\nlang: de\npage_data: themes'),
+            'pages/es/index.md': markdownPage('title: Temas\nlayout: layout.pug\nlang: es\npage_data: themes'),
+            ...files,
+        },
+    })
 }
-
-const read = (root, rel) => fs.readFileSync(path.join(root, 'public', rel), 'utf-8')
 
 // Every `li` of the themes list as `[name, audience]`, whatever whitespace
 // the HTML beautifier puts between the tags.
@@ -89,36 +87,35 @@ describe('an en/de/es site with a language-map data file', () => {
     let warnings
 
     beforeAll(async () => {
-        root = tempDir('nera-page-data-int-')
-        makeSite(root, {
-            'pages/missing.md': page('title: Missing\nlayout: layout.pug\npage_data: [themes, nope]'),
+        root = readmeSite({
+            'pages/missing.md': markdownPage('title: Missing\nlayout: layout.pug\npage_data: [themes, nope]'),
         })
-        warnings = await build(root)
+        warnings = (await buildSite(root)).warnings
     }, 60_000)
 
     it('renders the English strings on the English page', () => {
-        expect(themes(read(root, 'index.html'))).toEqual([
+        expect(themes(readPublic(root, 'index.html'))).toEqual([
             ['Plain', 'A plain, general-purpose blog.'],
             ['Stack', 'A blog for developers.'],
         ])
     })
 
     it('renders the German strings on the German page', () => {
-        expect(themes(read(root, 'de/index.html'))).toEqual([
+        expect(themes(readPublic(root, 'de/index.html'))).toEqual([
             ['Plain', 'Ein schlichter Blog für alles.'],
             ['Stack', 'Ein Blog für Entwickler.'],
         ])
     })
 
     it('renders Spanish on the Spanish page, English where Spanish is missing', () => {
-        expect(themes(read(root, 'es/index.html'))).toEqual([
+        expect(themes(readPublic(root, 'es/index.html'))).toEqual([
             ['Plain', 'Un blog sencillo para todo.'],
             ['Stack', 'A blog for developers.'],
         ])
     })
 
     it('still builds the page naming a missing file, with the files that exist', () => {
-        expect(themes(read(root, 'missing.html'))).toEqual([
+        expect(themes(readPublic(root, 'missing.html'))).toEqual([
             ['Plain', 'A plain, general-purpose blog.'],
             ['Stack', 'A blog for developers.'],
         ])
@@ -137,8 +134,7 @@ describe('a site with folders.data and a name in a subfolder', () => {
     let warnings
 
     beforeAll(async () => {
-        root = tempDir('nera-page-data-int-')
-        makeSite(root, {
+        root = readmeSite({
             'config/app.yaml': `${APP}folders:\n  data: content/data\n`,
             'data/themes.yaml': null,
             'content/data/lists/themes.yaml': THEMES,
@@ -152,20 +148,20 @@ html
           strong= theme.name
           span= theme.audience
 `,
-            'pages/index.md': page('title: Themes\nlayout: layout.pug\npage_data: lists/themes'),
-            'pages/de/index.md': page('title: Themes\nlayout: layout.pug\nlang: de\npage_data: lists/themes'),
+            'pages/index.md': markdownPage('title: Themes\nlayout: layout.pug\npage_data: lists/themes'),
+            'pages/de/index.md': markdownPage('title: Themes\nlayout: layout.pug\nlang: de\npage_data: lists/themes'),
             'pages/es/index.md': null,
         })
-        warnings = await build(root)
+        warnings = (await buildSite(root)).warnings
     }, 60_000)
 
     it('reads the data from the configured folder, without warnings', () => {
         expect(warnings).toEqual([])
-        expect(themes(read(root, 'index.html'))).toEqual([
+        expect(themes(readPublic(root, 'index.html'))).toEqual([
             ['Plain', 'A plain, general-purpose blog.'],
             ['Stack', 'A blog for developers.'],
         ])
-        expect(themes(read(root, 'de/index.html'))).toEqual([
+        expect(themes(readPublic(root, 'de/index.html'))).toEqual([
             ['Plain', 'Ein schlichter Blog für alles.'],
             ['Stack', 'Ein Blog für Entwickler.'],
         ])

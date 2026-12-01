@@ -1,13 +1,12 @@
 import fs from 'node:fs'
-import path from 'node:path'
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { captureConsole, useSiteCwd, writeFiles } from '@nera-static/test-utils'
 import { getMetaData } from '../index.js'
-import { tempDir, write } from './helpers.js'
 
 const PREFIX = '⚠️ plugin-page-data: '
 
 let root
-let warn
+let captured
 
 const app = { lang: 'en', translations: { en: {}, de: {}, es: {} } }
 
@@ -23,25 +22,20 @@ const THEMES = `- name: Plain
     de: Ein Code-Blog.
 `
 
+// The hook reads config/page-data.yaml and the data folder relative to
+// process.cwd(): `useSiteCwd` points it at a fresh site for every test.
 beforeEach(() => {
-    root = tempDir()
-    vi.spyOn(process, 'cwd').mockReturnValue(root)
-    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    write(path.join(root, 'data/themes.yaml'), THEMES)
-    write(path.join(root, 'data/starters.yml'), '- blank\n- blog\n')
+    root = useSiteCwd({ 'data/themes.yaml': THEMES, 'data/starters.yml': '- blank\n- blog\n' })
+    captured = captureConsole('warn')
 })
 
-afterEach(() => {
-    vi.restoreAllMocks()
-})
+const warnings = () => captured().map((line) => line.replace(PREFIX, ''))
 
-const warnings = () => warn.mock.calls.map((call) => call.join(' ').replace(PREFIX, ''))
-
-const page = (meta, content = '<p>x</p>') => ({ content, meta: { href: '/index.html', ...meta } })
+const pageObject = (meta, content = '<p>x</p>') => ({ content, meta: { href: '/index.html', ...meta } })
 
 describe('getMetaData', () => {
     it('returns an array of the same length and order, untouched pages as they are', () => {
-        const pages = [page({ href: '/a.html' }), page({ href: '/b.html', page_data: 'themes' }), page({ href: '/c.html' })]
+        const pages = [pageObject({ href: '/a.html' }), pageObject({ href: '/b.html', page_data: 'themes' }), pageObject({ href: '/c.html' })]
         const result = getMetaData({ app, pagesData: pages })
         expect(Array.isArray(result)).toBe(true)
         expect(result).not.toBe(pages)
@@ -50,11 +44,11 @@ describe('getMetaData', () => {
         expect(result[2]).toBe(pages[2])
         expect(result[1]).not.toBe(pages[1])
         expect(result[1].content).toBe(pages[1].content)
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 
     it('loads a single name into meta.data.<name>', () => {
-        const [result] = getMetaData({ app, pagesData: [page({ page_data: 'themes' })] })
+        const [result] = getMetaData({ app, pagesData: [pageObject({ page_data: 'themes' })] })
         expect(result.meta.data.themes).toEqual([
             { name: 'Plain', package: '@nera-static/theme-blog', audience: 'A plain blog.' },
             { name: 'Stack', package: '@nera-static/theme-stack', audience: 'A code blog.' },
@@ -63,17 +57,17 @@ describe('getMetaData', () => {
     })
 
     it('loads a list of names, .yml included', () => {
-        const [result] = getMetaData({ app, pagesData: [page({ page_data: ['themes', ' starters '] })] })
+        const [result] = getMetaData({ app, pagesData: [pageObject({ page_data: ['themes', ' starters '] })] })
         expect(Object.keys(result.meta.data)).toEqual(['themes', 'starters'])
         expect(result.meta.data.starters).toEqual(['blank', 'blog'])
     })
 
     it('resolves one file per page language, falling back to app.lang with one warning', () => {
         const pages = [
-            page({ href: '/index.html', page_data: 'themes' }),
-            page({ href: '/de/index.html', lang: 'de', page_data: 'themes' }),
-            page({ href: '/es/index.html', lang: 'es', page_data: 'themes' }),
-            page({ href: '/es/other.html', lang: 'es', page_data: 'themes' }),
+            pageObject({ href: '/index.html', page_data: 'themes' }),
+            pageObject({ href: '/de/index.html', lang: 'de', page_data: 'themes' }),
+            pageObject({ href: '/es/index.html', lang: 'es', page_data: 'themes' }),
+            pageObject({ href: '/es/other.html', lang: 'es', page_data: 'themes' }),
         ]
         const result = getMetaData({ app, pagesData: pages })
         const audiences = result.map((p) => p.meta.data.themes.map((t) => t.audience))
@@ -89,8 +83,8 @@ describe('getMetaData', () => {
     })
 
     it('says so when the fallback is missing too', () => {
-        write(path.join(root, 'data/motto.yaml'), 'text:\n  de: Nur Deutsch\n')
-        const [result] = getMetaData({ app, pagesData: [page({ lang: 'es', page_data: 'motto' })] })
+        writeFiles(root, { 'data/motto.yaml': 'text:\n  de: Nur Deutsch\n' })
+        const [result] = getMetaData({ app, pagesData: [pageObject({ lang: 'es', page_data: 'motto' })] })
         expect(result.meta.data.motto).toEqual({ text: undefined })
         expect(warnings()).toEqual([
             '/index.html: data/motto.yaml: motto.text has no "es" value, and no "en" either, left empty — add the "es" translation',
@@ -98,7 +92,7 @@ describe('getMetaData', () => {
     })
 
     it('gives every page its own objects, never the cached ones', () => {
-        const pages = [page({ page_data: 'starters' }), page({ page_data: 'starters' })]
+        const pages = [pageObject({ page_data: 'starters' }), pageObject({ page_data: 'starters' })]
         const [a, b] = getMetaData({ app, pagesData: pages })
         expect(a.meta.data.starters).toEqual(b.meta.data.starters)
         expect(a.meta.data.starters).not.toBe(b.meta.data.starters)
@@ -106,7 +100,7 @@ describe('getMetaData', () => {
 
     it('reads each file once per build, and again on the next build', () => {
         const read = vi.spyOn(fs, 'readFileSync')
-        const pages = [page({ page_data: 'themes' }), page({ page_data: ['themes', './themes'] })]
+        const pages = [pageObject({ page_data: 'themes' }), pageObject({ page_data: ['themes', './themes'] })]
         getMetaData({ app, pagesData: pages })
         const reads = () => read.mock.calls.filter(([file]) => String(file).endsWith('themes.yaml')).length
         expect(reads()).toBe(1)
@@ -115,10 +109,10 @@ describe('getMetaData', () => {
     })
 
     it('a missing file and bad YAML warn with page and file, and the other keys still load', () => {
-        write(path.join(root, 'data/broken.yaml'), 'a: 1\nb: [unclosed\n')
+        writeFiles(root, { 'data/broken.yaml': 'a: 1\nb: [unclosed\n' })
         const pages = [
-            page({ href: '/one.html', page_data: ['nope', 'themes', 'broken', 'starters'] }),
-            page({ href: '/two.html', page_data: 'nope' }),
+            pageObject({ href: '/one.html', page_data: ['nope', 'themes', 'broken', 'starters'] }),
+            pageObject({ href: '/two.html', page_data: 'nope' }),
         ]
         const [one, two] = getMetaData({ app, pagesData: pages })
         expect(Object.keys(one.meta.data)).toEqual(['themes', 'starters'])
@@ -131,9 +125,9 @@ describe('getMetaData', () => {
     })
 
     it('names the configured data folder in the invalid-name hint', () => {
-        write(path.join(root, 'content/data/themes.yaml'), 'x: 1\n')
+        writeFiles(root, { 'content/data/themes.yaml': 'x: 1\n' })
         const site = { ...app, folders: { data: './content/data' } }
-        const [result] = getMetaData({ app: site, pagesData: [page({ page_data: ['../secret', 'themes'] })] })
+        const [result] = getMetaData({ app: site, pagesData: [pageObject({ page_data: ['../secret', 'themes'] })] })
         expect(result.meta.data).toEqual({ themes: { x: 1 } })
         expect(warnings()).toEqual([
             '/index.html: data file name "../secret" is not allowed — use a name inside content/data/, without ".." or a leading "/"',
@@ -142,9 +136,9 @@ describe('getMetaData', () => {
 
     it('warns about a non-string entry and an invalid or empty value', () => {
         const pages = [
-            page({ href: '/a.html', page_data: [42, 'starters'] }),
-            page({ href: '/b.html', page_data: { themes: true } }),
-            page({ href: '/c.html', page_data: null }),
+            pageObject({ href: '/a.html', page_data: [42, 'starters'] }),
+            pageObject({ href: '/b.html', page_data: { themes: true } }),
+            pageObject({ href: '/c.html', page_data: null }),
         ]
         const [a, b, c] = getMetaData({ app, pagesData: pages })
         expect(a.meta.data).toEqual({ starters: ['blank', 'blog'] })
@@ -158,7 +152,7 @@ describe('getMetaData', () => {
     })
 
     it('loads a name listed twice once', () => {
-        const [result] = getMetaData({ app, pagesData: [page({ page_data: ['nope', 'nope', 'starters', 'starters'] })] })
+        const [result] = getMetaData({ app, pagesData: [pageObject({ page_data: ['nope', 'nope', 'starters', 'starters'] })] })
         expect(Object.keys(result.meta.data)).toEqual(['starters'])
         expect(warnings()).toHaveLength(1)
     })
@@ -166,7 +160,7 @@ describe('getMetaData', () => {
     it('merges into an object meta.data, a loaded key winning with a warning', () => {
         const [result] = getMetaData({
             app,
-            pagesData: [page({ page_data: ['starters'], data: { intro: 'Hi', starters: 'old' } })],
+            pagesData: [pageObject({ page_data: ['starters'], data: { intro: 'Hi', starters: 'old' } })],
         })
         expect(result.meta.data).toEqual({ intro: 'Hi', starters: ['blank', 'blog'] })
         expect(warnings()).toEqual([
@@ -175,7 +169,7 @@ describe('getMetaData', () => {
     })
 
     it('keeps a non-object meta.data with a warning and loads nothing', () => {
-        const pages = [page({ page_data: 'themes', data: 'kept' })]
+        const pages = [pageObject({ page_data: 'themes', data: 'kept' })]
         const read = vi.spyOn(fs, 'readFileSync')
         const [result] = getMetaData({ app, pagesData: pages })
         expect(result).toBe(pages[0])
@@ -187,25 +181,25 @@ describe('getMetaData', () => {
     })
 
     it('does not mutate the input pagesData', () => {
-        const pages = [page({ page_data: ['themes'], data: { intro: 'Hi' } }), page({})]
+        const pages = [pageObject({ page_data: ['themes'], data: { intro: 'Hi' } }), pageObject({})]
         const snapshot = structuredClone(pages)
         getMetaData({ app, pagesData: pages })
         expect(pages).toEqual(snapshot)
     })
 
     it('honours frontmatter_key and meta_property_name from config/page-data.yaml', () => {
-        write(path.join(root, 'config/page-data.yaml'), 'frontmatter_key: sources\nmeta_property_name: lists\n')
-        const pages = [page({ sources: 'starters', page_data: 'themes' })]
+        writeFiles(root, { 'config/page-data.yaml': 'frontmatter_key: sources\nmeta_property_name: lists\n' })
+        const pages = [pageObject({ sources: 'starters', page_data: 'themes' })]
         const [result] = getMetaData({ app, pagesData: pages })
         expect(result.meta.lists).toEqual({ starters: ['blank', 'blog'] })
         expect(result.meta.data).toBeUndefined()
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 
     it('reads the config inside the hook, so a changed file applies to the next build', () => {
-        const pages = [page({ sources: 'starters' })]
+        const pages = [pageObject({ sources: 'starters' })]
         expect(getMetaData({ app, pagesData: pages })[0]).toBe(pages[0])
-        write(path.join(root, 'config/page-data.yaml'), 'frontmatter_key: sources\n')
+        writeFiles(root, { 'config/page-data.yaml': 'frontmatter_key: sources\n' })
         expect(getMetaData({ app, pagesData: pages })[0].meta.data).toEqual({ starters: ['blank', 'blog'] })
     })
 

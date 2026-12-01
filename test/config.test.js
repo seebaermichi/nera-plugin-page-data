@@ -1,27 +1,21 @@
 import path from 'node:path'
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { getConfig } from '@nera-static/plugin-utils'
+import { captureConsole, tempDir, useSiteCwd, writeFiles } from '@nera-static/test-utils'
 import { defaults, loadConfig, normalizeConfig, resolveDataFolder } from '../src/config.js'
-import { tempDir, write } from './helpers.js'
 
-let warn
+let warnings
 
 beforeEach(() => {
-    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    warnings = captureConsole('warn')
 })
-
-afterEach(() => {
-    vi.restoreAllMocks()
-})
-
-const warnings = () => warn.mock.calls.map((call) => call.join(' '))
 
 describe('normalizeConfig', () => {
     it('returns the defaults for an empty or missing config', () => {
         expect(normalizeConfig({})).toEqual(defaults())
         expect(normalizeConfig(null)).toEqual(defaults())
         expect(normalizeConfig(undefined)).toEqual(defaults())
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 
     it('defaults match the ROADMAP configuration', () => {
@@ -32,22 +26,22 @@ describe('normalizeConfig', () => {
     })
 
     it('the shipped config/page-data.yaml documents exactly the defaults', () => {
-        const shipped = getConfig(path.resolve('config/page-data.yaml'))
+        const shipped = getConfig(path.resolve(import.meta.dirname, '../config/page-data.yaml'))
         expect(shipped).toEqual(defaults())
         expect(normalizeConfig(shipped)).toEqual(defaults())
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 
     it('config keys override the defaults, trimmed', () => {
         expect(
             normalizeConfig({ frontmatter_key: ' sources ', meta_property_name: 'lists' }),
         ).toEqual({ frontmatter_key: 'sources', meta_property_name: 'lists' })
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 
     it('an empty key (null) keeps its default without a warning', () => {
         expect(normalizeConfig({ frontmatter_key: null })).toEqual(defaults())
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 
     it.each([[''], ['   '], [42], [true], [['a']], [{ a: 1 }]])(
@@ -88,7 +82,7 @@ describe('resolveDataFolder', () => {
         expect(resolveDataFolder({ cwd, app: { folders: { plugins: './plugins' } } })).toBe(
             path.join(cwd, 'data'),
         )
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 
     it('honours folders.data, relative to cwd or absolute', () => {
@@ -97,11 +91,12 @@ describe('resolveDataFolder', () => {
         )
         const absolute = path.resolve('/elsewhere/data')
         expect(resolveDataFolder({ cwd, app: { folders: { data: absolute } } })).toBe(absolute)
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 
     it('defaults to process.cwd() when no cwd is passed', () => {
-        expect(resolveDataFolder()).toBe(path.resolve(process.cwd(), 'data'))
+        const root = useSiteCwd()
+        expect(resolveDataFolder()).toBe(path.join(root, 'data'))
     })
 
     it.each([[''], [42], [['data']]])('an invalid folders.data %j warns and uses data', (value) => {
@@ -122,15 +117,12 @@ describe('loadConfig', () => {
             metaProperty: 'data',
             dataFolder: path.join(root, 'data'),
         })
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 
     it('reads the site config file, and folders.data from app', () => {
         const root = tempDir()
-        write(
-            path.join(root, 'config', 'page-data.yaml'),
-            'frontmatter_key: sources\nmeta_property_name: lists\n',
-        )
+        writeFiles(root, { 'config/page-data.yaml': 'frontmatter_key: sources\nmeta_property_name: lists\n' })
         expect(loadConfig({ cwd: root, app: { folders: { data: 'site-data' } } })).toEqual({
             frontmatterKey: 'sources',
             metaProperty: 'lists',
@@ -141,7 +133,7 @@ describe('loadConfig', () => {
     it('honours app.folders.config for the config file', () => {
         const root = tempDir()
         const configFolder = path.join(root, 'settings')
-        write(path.join(configFolder, 'page-data.yaml'), 'meta_property_name: lists\n')
+        writeFiles(configFolder, { 'page-data.yaml': 'meta_property_name: lists\n' })
         expect(loadConfig({ cwd: root, app: { folders: { config: configFolder } } })).toEqual({
             frontmatterKey: 'page_data',
             metaProperty: 'lists',
@@ -151,11 +143,11 @@ describe('loadConfig', () => {
 
     it('an empty config file yields the defaults', () => {
         const root = tempDir()
-        write(path.join(root, 'config', 'page-data.yaml'), '# nothing set\n')
+        writeFiles(root, { 'config/page-data.yaml': '# nothing set\n' })
         expect(loadConfig({ cwd: root })).toMatchObject({
             frontmatterKey: 'page_data',
             metaProperty: 'data',
         })
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 })

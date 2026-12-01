@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { captureConsole, tempDir, writeFiles } from '@nera-static/test-utils'
 import { createLoader, describeFailure, resolveName } from '../src/load.js'
 import { formatPageWarning, warnPage } from '../src/warn.js'
-import { tempDir, write } from './helpers.js'
 
 let root
 let folder
@@ -12,10 +12,6 @@ beforeEach(() => {
     root = tempDir()
     folder = path.join(root, 'data')
     fs.mkdirSync(folder)
-})
-
-afterEach(() => {
-    vi.restoreAllMocks()
 })
 
 const loader = () => createLoader({ dataFolder: folder, cwd: root })
@@ -53,7 +49,7 @@ describe('resolveName', () => {
 
 describe('createLoader', () => {
     it('loads a .yaml file', () => {
-        write(path.join(folder, 'themes.yaml'), '- name: Plain\n  audience:\n    en: A blog.\n')
+        writeFiles(folder, { 'themes.yaml': '- name: Plain\n  audience:\n    en: A blog.\n' })
         expect(loader()('themes')).toEqual({
             ok: true,
             value: [{ name: 'Plain', audience: { en: 'A blog.' } }],
@@ -62,24 +58,22 @@ describe('createLoader', () => {
     })
 
     it('loads a .yml file', () => {
-        write(path.join(folder, 'starters.yml'), 'count: 3\n')
+        writeFiles(folder, { 'starters.yml': 'count: 3\n' })
         expect(loader()('starters')).toEqual({ ok: true, value: { count: 3 }, file: 'data/starters.yml' })
     })
 
     it('prefers .yaml over .yml', () => {
-        write(path.join(folder, 'themes.yaml'), 'from: yaml\n')
-        write(path.join(folder, 'themes.yml'), 'from: yml\n')
+        writeFiles(folder, { 'themes.yaml': 'from: yaml\n', 'themes.yml': 'from: yml\n' })
         expect(loader()('themes')).toMatchObject({ ok: true, value: { from: 'yaml' }, file: 'data/themes.yaml' })
     })
 
     it('loads from a subfolder of the data folder', () => {
-        write(path.join(folder, 'lists', 'themes.yaml'), '- a\n')
+        writeFiles(folder, { 'lists/themes.yaml': '- a\n' })
         expect(loader()('lists/themes')).toEqual({ ok: true, value: ['a'], file: 'data/lists/themes.yaml' })
     })
 
     it('an empty or comment-only file is a valid empty data set (null)', () => {
-        write(path.join(folder, 'empty.yaml'), '')
-        write(path.join(folder, 'comments.yaml'), '# nothing yet\n')
+        writeFiles(folder, { 'empty.yaml': '', 'comments.yaml': '# nothing yet\n' })
         const load = loader()
         expect(load('empty')).toEqual({ ok: true, value: null, file: 'data/empty.yaml' })
         expect(load('comments')).toEqual({ ok: true, value: null, file: 'data/comments.yaml' })
@@ -90,7 +84,7 @@ describe('createLoader', () => {
     })
 
     it('invalid YAML fails with the 1-based line and a one-line reason', () => {
-        write(path.join(folder, 'bad.yaml'), 'a: 1\nb: 2\nb: 3\n')
+        writeFiles(folder, { 'bad.yaml': 'a: 1\nb: 2\nb: 3\n' })
         const result = loader()('bad')
         expect(result).toMatchObject({ ok: false, reason: 'invalid-yaml', file: 'data/bad.yaml', line: 3 })
         expect(result.message).not.toMatch(/\n/)
@@ -104,14 +98,14 @@ describe('createLoader', () => {
     })
 
     it.each([['../x'], ['/abs'], ['a/../../x']])('refuses %j without touching the disk', (name) => {
-        write(path.join(root, 'x.yaml'), 'secret: 1\n')
+        writeFiles(root, { 'x.yaml': 'secret: 1\n' })
         const read = vi.spyOn(fs, 'readFileSync')
         expect(loader()(name)).toEqual({ ok: false, reason: 'invalid-name' })
         expect(read).not.toHaveBeenCalled()
     })
 
     it('a second load of the same name is served from the cache', () => {
-        write(path.join(folder, 'themes.yaml'), '- a\n')
+        writeFiles(folder, { 'themes.yaml': '- a\n' })
         const load = loader()
         const read = vi.spyOn(fs, 'readFileSync')
         const first = load('themes')
@@ -122,7 +116,7 @@ describe('createLoader', () => {
     })
 
     it('a cached failure is served from the cache too', () => {
-        write(path.join(folder, 'bad.yaml'), 'a: [\n')
+        writeFiles(folder, { 'bad.yaml': 'a: [\n' })
         const load = loader()
         const read = vi.spyOn(fs, 'readFileSync')
         const missing = load('nope')
@@ -135,10 +129,9 @@ describe('createLoader', () => {
     })
 
     it('each loader has its own cache, so a new build sees changed files', () => {
-        const file = path.join(folder, 'themes.yaml')
-        write(file, 'v: 1\n')
+        writeFiles(folder, { 'themes.yaml': 'v: 1\n' })
         expect(loader()('themes').value).toEqual({ v: 1 })
-        write(file, 'v: 2\n')
+        writeFiles(folder, { 'themes.yaml': 'v: 2\n' })
         expect(loader()('themes').value).toEqual({ v: 2 })
     })
 })
@@ -181,8 +174,8 @@ describe('page warnings', () => {
         expect(formatPageWarning('/themes.html', 'data file x not found', 'create it')).toBe(
             '/themes.html: data file x not found — create it',
         )
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const warnings = captureConsole('warn')
         warnPage('/themes.html', 'data file x not found', 'create it')
-        expect(warn).toHaveBeenCalledWith('⚠️ plugin-page-data: /themes.html: data file x not found — create it')
+        expect(warnings()).toEqual(['⚠️ plugin-page-data: /themes.html: data file x not found — create it'])
     })
 })
