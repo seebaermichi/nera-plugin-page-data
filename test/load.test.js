@@ -1,9 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { captureConsole, tempDir, writeFiles } from '@nera-static/test-utils'
+import { tempDir, writeFiles } from '@nera-static/test-utils'
 import { createLoader, describeFailure, resolveName } from '../src/load.js'
-import { formatPageWarning, warnPage } from '../src/warn.js'
 
 let root
 let folder
@@ -166,16 +165,5 @@ describe('describeFailure', () => {
             'data file name undefined is not allowed',
         )
         expect(describeFailure(42, { reason: 'invalid-name' }).what).toBe('data file name 42 is not allowed')
-    })
-})
-
-describe('page warnings', () => {
-    it('format as "<page>: <what> — <what to do>" behind the plugin prefix', () => {
-        expect(formatPageWarning('/themes.html', 'data file x not found', 'create it')).toBe(
-            '/themes.html: data file x not found — create it',
-        )
-        const warnings = captureConsole('warn')
-        warnPage('/themes.html', 'data file x not found', 'create it')
-        expect(warnings()).toEqual(['⚠️ plugin-page-data: /themes.html: data file x not found — create it'])
     })
 })

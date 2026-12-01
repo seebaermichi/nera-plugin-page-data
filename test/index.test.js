@@ -196,6 +196,18 @@ describe('getMetaData', () => {
         expect(warnings()).toEqual([])
     })
 
+    it('prints config warnings behind the plugin prefix, an inherited key included', () => {
+        writeFiles(root, { 'config/page-data.yaml': 'constructor: x\nmeta_property_name: 42\n' })
+        const site = { ...app, folders: { data: 42 } }
+        const [result] = getMetaData({ app: site, pagesData: [pageObject({ page_data: 'themes' })] })
+        expect(result.meta.data.themes).toHaveLength(2)
+        expect(captured()).toEqual([
+            '⚠️ plugin-page-data: config/page-data.yaml: ignoring unknown key "constructor"',
+            '⚠️ plugin-page-data: config/page-data.yaml: invalid meta_property_name 42, using "data"',
+            '⚠️ plugin-page-data: config/app.yaml: invalid folders.data 42, using "data"',
+        ])
+    })
+
     it('reads the config inside the hook, so a changed file applies to the next build', () => {
         const pages = [pageObject({ sources: 'starters' })]
         expect(getMetaData({ app, pagesData: pages })[0]).toBe(pages[0])

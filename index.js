@@ -1,14 +1,18 @@
 import path from 'node:path'
+import { createLogger } from '@nera-static/plugin-utils/log'
 import { loadConfig } from './src/config.js'
 import { siteLanguages, resolveLanguages } from './src/lang.js'
 import { createLoader, describeFailure } from './src/load.js'
-import { warnPage } from './src/warn.js'
 
 // The plugin's only hook. Synchronous, and it returns a fresh array of the
 // same length and order: core silently drops any other shape. Configuration
 // and the loader's cache are created per call, so each build reads the
 // current files once and a `nera dev` rebuild never sees stale data. Pages
 // are handled in order, so the warnings follow page order.
+
+// Every message starts with `⚠️ plugin-page-data:`; a page warning names the
+// page, what went wrong and what to do (`log.page`, D5).
+const log = createLogger('plugin-page-data')
 
 const isPlainObject = (value) =>
     value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -35,7 +39,7 @@ function namesOf(value, { page, frontmatterKey }) {
     const what = value === null
         ? `${frontmatterKey} is empty`
         : `${frontmatterKey} must be a name or a list of names, got ${show(value)}`
-    warnPage(page, what, `write e.g. "${frontmatterKey}: themes"`)
+    log.page(page, what, `write e.g. "${frontmatterKey}: themes"`)
     return null
 }
 
@@ -50,7 +54,7 @@ function namesOf(value, { page, frontmatterKey }) {
  */
 export function getMetaData({ app = {}, pagesData = [] } = {}) {
     const cwd = process.cwd()
-    const { frontmatterKey, metaProperty, dataFolder } = loadConfig({ cwd, app })
+    const { frontmatterKey, metaProperty, dataFolder } = loadConfig({ cwd, app, warn: log.warn })
     const load = createLoader({ dataFolder, cwd })
     const folder = folderLabel(cwd, dataFolder)
     const languages = siteLanguages(app)
@@ -71,7 +75,7 @@ export function getMetaData({ app = {}, pagesData = [] } = {}) {
         // other value as it is and load nothing into it.
         const existing = meta[metaProperty]
         if (existing !== undefined && !isPlainObject(existing)) {
-            warnPage(
+            log.page(
                 label,
                 `meta.${metaProperty} is already set to ${show(existing)}, so ${frontmatterKey} is not loaded`,
                 'rename that frontmatter key or set meta_property_name in config/page-data.yaml',
@@ -85,7 +89,7 @@ export function getMetaData({ app = {}, pagesData = [] } = {}) {
 
         for (const entry of names) {
             if (typeof entry !== 'string') {
-                warnPage(label, `${frontmatterKey} entry ${show(entry)} is not a name`, 'use a data file name such as "themes"')
+                log.page(label, `${frontmatterKey} entry ${show(entry)} is not a name`, 'use a data file name such as "themes"')
                 continue
             }
             const name = entry.trim()
@@ -96,7 +100,7 @@ export function getMetaData({ app = {}, pagesData = [] } = {}) {
             const result = load(entry)
             if (!result.ok) {
                 const { what, todo } = describeFailure(entry, result, folder)
-                warnPage(label, what, todo)
+                log.page(label, what, todo)
                 continue
             }
 
@@ -110,7 +114,7 @@ export function getMetaData({ app = {}, pagesData = [] } = {}) {
                     if (reported.has(key)) return
                     reported.add(key)
                     const outcome = resolved ? `using "${fallback}"` : `and no "${fallback}" either, left empty`
-                    warnPage(
+                    log.page(
                         label,
                         `${result.file}: ${field} has no "${lang}" value, ${outcome}`,
                         `add the "${lang}" translation`,
@@ -119,7 +123,7 @@ export function getMetaData({ app = {}, pagesData = [] } = {}) {
             })
 
             if (Object.hasOwn(existing || {}, name)) {
-                warnPage(
+                log.page(
                     label,
                     `meta.${metaProperty}.${name} from the frontmatter is replaced by ${result.file}`,
                     'rename one of them',

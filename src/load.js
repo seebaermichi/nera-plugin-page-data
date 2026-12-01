@@ -96,7 +96,7 @@ export function createLoader({ dataFolder, cwd = process.cwd() }) {
 
 /**
  * What a failed load means for the author, as the `what` and `todo` of a page
- * warning (`warnPage`).
+ * warning (`log.page` of @nera-static/plugin-utils/log).
  *
  * @param {unknown} name the name from the frontmatter
  * @param {{ reason: string, file?: string, line?: number, message?: string }} failure

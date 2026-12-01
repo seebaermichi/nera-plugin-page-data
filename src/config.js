@@ -1,82 +1,74 @@
+// The plugin's config: config/page-data.yaml in the site, every key optional.
+// The readers of @nera-static/plugin-utils/config merge the file over
+// defaults() key by key and warn about an unknown key or a bad value, which
+// then keeps its default rather than failing the build. The data folder is not
+// a key of this file: it comes from `folders.data` in config/app.yaml, like
+// `folders.plugins`.
 import path from 'node:path'
-import { getConfig } from '@nera-static/plugin-utils'
-import { warn } from './warn.js'
+import { createConfigReader, loadPluginConfig } from '@nera-static/plugin-utils/config'
+import { isText, textOr } from '@nera-static/plugin-utils/values'
 
-// `config/page-data.yaml` is optional and every key has a JS fallback.
-// `getConfig` returns `{}` for a missing file. A key with a bad value warns
-// and falls back to its default rather than failing the build. The data
-// folder is not a key of this file: it comes from `folders.data` in
-// `config/app.yaml`, like `folders.plugins`.
+/** The config file's name in the site's config folder, without `.yaml`. */
+export const CONFIG_NAME = 'page-data'
 
-export const CONFIG_FILE = 'page-data.yaml'
+/** The config file as the site owner knows it, the prefix of every config warning. */
+export const CONFIG_FILE = `config/${CONFIG_NAME}.yaml`
+
+/** The file `folders.data` lives in, the prefix of its warning. */
+const APP_FILE = 'config/app.yaml'
+
+/** The data folder when config/app.yaml sets no `folders.data`, relative to the site root. */
 export const DEFAULT_DATA_FOLDER = 'data'
 
-export function defaults() {
-    return {
-        frontmatter_key: 'page_data',
-        meta_property_name: 'data',
-    }
+const DEFAULTS = Object.freeze({
+    frontmatter_key: 'page_data',
+    meta_property_name: 'data',
+})
+
+// Both keys must be non-empty strings; anything else warns and keeps the default.
+const readName = (key) => (value, current, reader) =>
+    isText(value) ? value.trim() : reader.bad(key, value, current)
+
+const READERS = {
+    frontmatter_key: readName('frontmatter_key'),
+    meta_property_name: readName('meta_property_name'),
 }
 
-const isPlainObject = (value) =>
-    value !== null && typeof value === 'object' && !Array.isArray(value)
-
-const show = (value) => JSON.stringify(value)
-
-const isName = (value) => typeof value === 'string' && value.trim() !== ''
+/** The full default config, a fresh copy on every call. */
+export function defaults() {
+    return structuredClone(DEFAULTS)
+}
 
 /**
- * Merge a raw config object over the defaults, key by key. Both keys must be
- * non-empty strings; anything else warns and keeps the default. Unknown keys
- * warn and are ignored.
+ * The config from a parsed config/page-data.yaml: defaults() with every valid
+ * key of `raw` over it. Pure apart from warnings; `normalizeConfig({})` is the
+ * full default config.
  *
- * @param {unknown} raw parsed `config/page-data.yaml`
+ * @param {unknown} raw the parsed file (`{}` when it is missing)
+ * @param {{ warn?: (message: string) => void }} [options] where warnings go
  * @returns {{ frontmatter_key: string, meta_property_name: string }}
  */
-export function normalizeConfig(raw) {
-    const config = defaults()
-    if (raw === null || raw === undefined) return config
-    if (!isPlainObject(raw)) {
-        warn(`config/${CONFIG_FILE}: expected a mapping at the top level, using defaults`)
-        return config
-    }
-
-    for (const [key, value] of Object.entries(raw)) {
-        if (!(key in config)) {
-            warn(`config/${CONFIG_FILE}: ignoring unknown key ${show(key)}`)
-            continue
-        }
-        // A key present but empty reads as null; treat it like an absent key.
-        if (value === null) continue
-        if (!isName(value)) {
-            warn(`config/${CONFIG_FILE}: invalid ${key} ${show(value)}, using ${show(config[key])}`)
-            continue
-        }
-        config[key] = value.trim()
-    }
-    return config
+export function normalizeConfig(raw, { warn } = {}) {
+    return createConfigReader({ file: CONFIG_FILE, defaults: DEFAULTS, readers: READERS, warn }).normalize(raw)
 }
 
 /**
- * The absolute data folder: `app.folders.data` (from `config/app.yaml`),
+ * The absolute data folder: `app.folders.data` (from config/app.yaml),
  * default `data`, resolved against `cwd`. A value that is not a non-empty
- * string warns and falls back to the default.
+ * string warns and falls back to the default (D4). The key belongs to
+ * config/app.yaml, so its warning carries that file's prefix.
  *
- * @param {{ cwd?: string, app?: object }} [options]
+ * @param {{ cwd?: string, app?: object, warn?: (message: string) => void }} [options]
  * @returns {string}
  */
-export function resolveDataFolder({ cwd = process.cwd(), app } = {}) {
+export function resolveDataFolder({ cwd = process.cwd(), app, warn } = {}) {
     const value = app?.folders?.data
     if (value === undefined || value === null) return path.resolve(cwd, DEFAULT_DATA_FOLDER)
-    if (!isName(value)) {
-        warn(`config/app.yaml: invalid folders.data ${show(value)}, using ${show(DEFAULT_DATA_FOLDER)}`)
-        return path.resolve(cwd, DEFAULT_DATA_FOLDER)
-    }
-    return path.resolve(cwd, value.trim())
+    const folder = textOr(value)
+        ?? createConfigReader({ file: APP_FILE, defaults: {}, readers: {}, warn })
+            .bad('folders.data', value, DEFAULT_DATA_FOLDER)
+    return path.resolve(cwd, folder)
 }
-
-const configFile = (cwd, app) =>
-    path.resolve(cwd, app?.folders?.config || 'config', CONFIG_FILE)
 
 /**
  * Everything the hook needs from configuration: the frontmatter key that
@@ -85,14 +77,14 @@ const configFile = (cwd, app) =>
  * each test) sees the current files. `app.folders.config` is honoured when
  * set, like the rest of the pipeline.
  *
- * @param {{ cwd?: string, app?: object }} [options]
+ * @param {{ cwd?: string, app?: object, warn?: (message: string) => void }} [options]
  * @returns {{ frontmatterKey: string, metaProperty: string, dataFolder: string }}
  */
-export function loadConfig({ cwd = process.cwd(), app } = {}) {
-    const config = normalizeConfig(getConfig(configFile(cwd, app)))
+export function loadConfig({ cwd = process.cwd(), app, warn } = {}) {
+    const config = normalizeConfig(loadPluginConfig(CONFIG_NAME, { cwd, app }), { warn })
     return {
         frontmatterKey: config.frontmatter_key,
         metaProperty: config.meta_property_name,
-        dataFolder: resolveDataFolder({ cwd, app }),
+        dataFolder: resolveDataFolder({ cwd, app, warn }),
     }
 }
