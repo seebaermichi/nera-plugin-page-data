@@ -1,5 +1,5 @@
-import fs from 'fs'
-import path from 'path'
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createLoader, describeFailure, resolveName } from '../src/load.js'
 import { formatPageWarning, warnPage } from '../src/warn.js'
@@ -150,13 +150,13 @@ describe('describeFailure', () => {
             todo: 'create it or fix the name "nope"',
         })
         expect(
-            describeFailure('bad', { reason: 'invalid-yaml', file: 'data/bad.yaml', line: 3, message: 'Map keys must be unique' })
+            describeFailure('bad', { reason: 'invalid-yaml', file: 'data/bad.yaml', line: 3, message: 'Map keys must be unique' }),
         ).toEqual({
             what: 'invalid YAML in data/bad.yaml at line 3: Map keys must be unique',
             todo: 'fix the file',
         })
         expect(describeFailure('bad', { reason: 'invalid-yaml', file: 'data/bad.yaml', message: 'x' }).what).toBe(
-            'invalid YAML in data/bad.yaml: x'
+            'invalid YAML in data/bad.yaml: x',
         )
         expect(describeFailure('../x', { reason: 'invalid-name' }, 'content')).toEqual({
             what: 'data file name "../x" is not allowed',
@@ -170,7 +170,7 @@ describe('describeFailure', () => {
 
     it('shows a non-string name readably', () => {
         expect(describeFailure(undefined, { reason: 'invalid-name' }).what).toBe(
-            'data file name undefined is not allowed'
+            'data file name undefined is not allowed',
         )
         expect(describeFailure(42, { reason: 'invalid-name' }).what).toBe('data file name 42 is not allowed')
     })
@@ -179,7 +179,7 @@ describe('describeFailure', () => {
 describe('page warnings', () => {
     it('format as "<page>: <what> — <what to do>" behind the plugin prefix', () => {
         expect(formatPageWarning('/themes.html', 'data file x not found', 'create it')).toBe(
-            '/themes.html: data file x not found — create it'
+            '/themes.html: data file x not found — create it',
         )
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         warnPage('/themes.html', 'data file x not found', 'create it')

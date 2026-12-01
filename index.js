@@ -1,14 +1,14 @@
-import path from 'path'
+import path from 'node:path'
 import { loadConfig } from './src/config.js'
 import { siteLanguages, resolveLanguages } from './src/lang.js'
 import { createLoader, describeFailure } from './src/load.js'
 import { warnPage } from './src/warn.js'
 
-// The plugin's only hook (ROADMAP "Contract"). Synchronous, and it returns a
-// fresh array of the same length and order: core silently drops any other
-// shape. Configuration and the loader's cache are created per call, so each
-// build reads the current files once (D1) and a `nera dev` rebuild never sees
-// stale data. Pages are handled in order, so the warnings follow page order.
+// The plugin's only hook. Synchronous, and it returns a fresh array of the
+// same length and order: core silently drops any other shape. Configuration
+// and the loader's cache are created per call, so each build reads the
+// current files once and a `nera dev` rebuild never sees stale data. Pages
+// are handled in order, so the warnings follow page order.
 
 const isPlainObject = (value) =>
     value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -48,7 +48,7 @@ function namesOf(value, { page, frontmatterKey }) {
  * @param {{ app: object, pagesData: Array<{ content: string, meta: object }> }} data
  * @returns {Array<{ content: string, meta: object }>}
  */
-export function getMetaData({ app, pagesData }) {
+export function getMetaData({ app = {}, pagesData = [] } = {}) {
     const cwd = process.cwd()
     const { frontmatterKey, metaProperty, dataFolder } = loadConfig({ cwd, app })
     const load = createLoader({ dataFolder, cwd })
@@ -74,7 +74,7 @@ export function getMetaData({ app, pagesData }) {
             warnPage(
                 label,
                 `meta.${metaProperty} is already set to ${show(existing)}, so ${frontmatterKey} is not loaded`,
-                'rename that frontmatter key or set meta_property_name in config/page-data.yaml'
+                'rename that frontmatter key or set meta_property_name in config/page-data.yaml',
             )
             return page
         }
@@ -110,7 +110,11 @@ export function getMetaData({ app, pagesData }) {
                     if (reported.has(key)) return
                     reported.add(key)
                     const outcome = resolved ? `using "${fallback}"` : `and no "${fallback}" either, left empty`
-                    warnPage(label, `${result.file}: ${field} has no "${lang}" value, ${outcome}`, `add the "${lang}" translation`)
+                    warnPage(
+                        label,
+                        `${result.file}: ${field} has no "${lang}" value, ${outcome}`,
+                        `add the "${lang}" translation`,
+                    )
                 },
             })
 
@@ -118,7 +122,7 @@ export function getMetaData({ app, pagesData }) {
                 warnPage(
                     label,
                     `meta.${metaProperty}.${name} from the frontmatter is replaced by ${result.file}`,
-                    'rename one of them'
+                    'rename one of them',
                 )
             }
             // defineProperty, not assignment: a name `__proto__` stays an own

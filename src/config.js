@@ -1,12 +1,12 @@
-import path from 'path'
+import path from 'node:path'
 import { getConfig } from '@nera-static/plugin-utils'
 import { warn } from './warn.js'
 
-// `config/page-data.yaml` is optional and every key has a JS fallback
-// (ROADMAP "Configuration"). `getConfig` returns `{}` for a missing file. A
-// key with a bad value warns and falls back to its default rather than
-// failing the build. The data folder is not a key of this file: it comes from
-// `folders.data` in `config/app.yaml`, like `folders.plugins`.
+// `config/page-data.yaml` is optional and every key has a JS fallback.
+// `getConfig` returns `{}` for a missing file. A key with a bad value warns
+// and falls back to its default rather than failing the build. The data
+// folder is not a key of this file: it comes from `folders.data` in
+// `config/app.yaml`, like `folders.plugins`.
 
 export const CONFIG_FILE = 'page-data.yaml'
 export const DEFAULT_DATA_FOLDER = 'data'

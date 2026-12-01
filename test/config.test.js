@@ -1,4 +1,4 @@
-import path from 'path'
+import path from 'node:path'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { getConfig } from '@nera-static/plugin-utils'
 import { defaults, loadConfig, normalizeConfig, resolveDataFolder } from '../src/config.js'
@@ -40,7 +40,7 @@ describe('normalizeConfig', () => {
 
     it('config keys override the defaults, trimmed', () => {
         expect(
-            normalizeConfig({ frontmatter_key: ' sources ', meta_property_name: 'lists' })
+            normalizeConfig({ frontmatter_key: ' sources ', meta_property_name: 'lists' }),
         ).toEqual({ frontmatter_key: 'sources', meta_property_name: 'lists' })
         expect(warn).not.toHaveBeenCalled()
     })
@@ -55,9 +55,10 @@ describe('normalizeConfig', () => {
         (value) => {
             expect(normalizeConfig({ meta_property_name: value })).toEqual(defaults())
             expect(warnings()).toEqual([
-                `⚠️ plugin-page-data: config/page-data.yaml: invalid meta_property_name ${JSON.stringify(value)}, using "data"`,
+                '⚠️ plugin-page-data: config/page-data.yaml: invalid meta_property_name '
+                    + `${JSON.stringify(value)}, using "data"`,
             ])
-        }
+        },
     )
 
     it('an unknown key warns and is ignored', () => {
@@ -74,7 +75,7 @@ describe('normalizeConfig', () => {
             expect(warnings()).toEqual([
                 '⚠️ plugin-page-data: config/page-data.yaml: expected a mapping at the top level, using defaults',
             ])
-        }
+        },
     )
 })
 
@@ -85,14 +86,14 @@ describe('resolveDataFolder', () => {
         expect(resolveDataFolder({ cwd })).toBe(path.join(cwd, 'data'))
         expect(resolveDataFolder({ cwd, app: {} })).toBe(path.join(cwd, 'data'))
         expect(resolveDataFolder({ cwd, app: { folders: { plugins: './plugins' } } })).toBe(
-            path.join(cwd, 'data')
+            path.join(cwd, 'data'),
         )
         expect(warn).not.toHaveBeenCalled()
     })
 
     it('honours folders.data, relative to cwd or absolute', () => {
         expect(resolveDataFolder({ cwd, app: { folders: { data: './content/data' } } })).toBe(
-            path.join(cwd, 'content', 'data')
+            path.join(cwd, 'content', 'data'),
         )
         const absolute = path.resolve('/elsewhere/data')
         expect(resolveDataFolder({ cwd, app: { folders: { data: absolute } } })).toBe(absolute)
@@ -105,7 +106,7 @@ describe('resolveDataFolder', () => {
 
     it.each([[''], [42], [['data']]])('an invalid folders.data %j warns and uses data', (value) => {
         expect(resolveDataFolder({ cwd, app: { folders: { data: value } } })).toBe(
-            path.join(cwd, 'data')
+            path.join(cwd, 'data'),
         )
         expect(warnings()).toEqual([
             `⚠️ plugin-page-data: config/app.yaml: invalid folders.data ${JSON.stringify(value)}, using "data"`,
@@ -128,7 +129,7 @@ describe('loadConfig', () => {
         const root = tempDir()
         write(
             path.join(root, 'config', 'page-data.yaml'),
-            'frontmatter_key: sources\nmeta_property_name: lists\n'
+            'frontmatter_key: sources\nmeta_property_name: lists\n',
         )
         expect(loadConfig({ cwd: root, app: { folders: { data: 'site-data' } } })).toEqual({
             frontmatterKey: 'sources',

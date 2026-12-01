@@ -1,9 +1,9 @@
-// Language maps (ROADMAP D2, D3). A translated field in a data file is a map
-// whose keys are languages of the site, e.g. `audience: { en, de, es }`. Per
-// page, every such map is replaced by the value for the page's language, or
-// the fallback language's value when the page's is missing. Any other value
-// is copied as it is, so the cached data a loader holds is never changed and
-// every page gets its own objects.
+// Language maps. A translated field in a data file is a map whose keys are
+// languages of the site, e.g. `audience: { en, de, es }`. Per page, every such
+// map is replaced by the value for the page's language, or the fallback
+// language's value when the page's is missing. Any other value is copied as
+// it is, so the cached data a loader holds is never changed and every page
+// gets its own objects.
 
 // A plain object as YAML produces it: not an array, not `null`, not a class
 // instance such as a `Date` (YAML 1.1 timestamps) or a `Map`.
@@ -94,7 +94,12 @@ export function resolveLanguages(value, { lang, fallback, languages, onMissing =
         // defineProperty, not assignment: a YAML key `__proto__` stays an own
         // field instead of replacing the copy's prototype.
         for (const [key, child] of Object.entries(node)) {
-            Object.defineProperty(copy, key, { value: walk(child, join(at, key)), enumerable: true, writable: true, configurable: true })
+            Object.defineProperty(copy, key, {
+                value: walk(child, join(at, key)),
+                enumerable: true,
+                writable: true,
+                configurable: true,
+            })
         }
         return copy
     }

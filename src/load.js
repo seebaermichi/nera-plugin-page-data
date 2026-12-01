@@ -1,11 +1,11 @@
-import fs from 'fs'
-import path from 'path'
+import fs from 'node:fs'
+import path from 'node:path'
 import { parse } from 'yaml'
 
-// Loading data files (ROADMAP D1, D4, D5). A loader is created once per build
-// and owns that build's cache, so every file is read and parsed at most once
-// however many pages name it, and the next build (`nera dev`) starts fresh.
-// Failures are cached too: a missing file is looked up once, not once per page.
+// Loading data files. A loader is created once per build and owns that
+// build's cache, so every file is read and parsed at most once however many
+// pages name it, and the next build (`nera dev`) starts fresh. Failures are
+// cached too: a missing file is looked up once, not once per page.
 
 export const EXTENSIONS = ['.yaml', '.yml']
 
@@ -106,25 +106,25 @@ export function createLoader({ dataFolder, cwd = process.cwd() }) {
 export function describeFailure(name, failure, folder = 'data') {
     const shown = JSON.stringify(name) ?? String(name)
     switch (failure.reason) {
-    case 'invalid-name':
-        return {
-            what: `data file name ${shown} is not allowed`,
-            todo: `use a name inside ${folder}/, without ".." or a leading "/"`,
-        }
-    case 'missing':
-        return {
-            what: `data file ${failure.file} not found (also tried .yml)`,
-            todo: `create it or fix the name ${shown}`,
-        }
-    case 'invalid-yaml':
-        return {
-            what: `invalid YAML in ${failure.file}${failure.line ? ` at line ${failure.line}` : ''}: ${failure.message}`,
-            todo: 'fix the file',
-        }
-    default:
-        return {
-            what: `cannot read ${failure.file}: ${failure.message}`,
-            todo: 'check the file and its permissions',
-        }
+        case 'invalid-name':
+            return {
+                what: `data file name ${shown} is not allowed`,
+                todo: `use a name inside ${folder}/, without ".." or a leading "/"`,
+            }
+        case 'missing':
+            return {
+                what: `data file ${failure.file} not found (also tried .yml)`,
+                todo: `create it or fix the name ${shown}`,
+            }
+        case 'invalid-yaml':
+            return {
+                what: `invalid YAML in ${failure.file}${failure.line ? ` at line ${failure.line}` : ''}: ${failure.message}`,
+                todo: 'fix the file',
+            }
+        default:
+            return {
+                what: `cannot read ${failure.file}: ${failure.message}`,
+                todo: 'check the file and its permissions',
+            }
     }
 }
